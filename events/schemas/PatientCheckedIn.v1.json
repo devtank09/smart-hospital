@@ -1,0 +1,53 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "appointment_id": {
+      "title": "Appointment Id",
+      "type": "string"
+    },
+    "patient_id": {
+      "title": "Patient Id",
+      "type": "string"
+    },
+    "doctor_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Doctor Id"
+    },
+    "department_code": {
+      "title": "Department Code",
+      "type": "string"
+    },
+    "checked_in_at": {
+      "format": "date-time",
+      "title": "Checked In At",
+      "type": "string"
+    },
+    "type": {
+      "enum": [
+        "scheduled",
+        "walk_in"
+      ],
+      "title": "Type",
+      "type": "string"
+    }
+  },
+  "required": [
+    "appointment_id",
+    "patient_id",
+    "department_code",
+    "checked_in_at",
+    "type"
+  ],
+  "title": "PatientCheckedIn",
+  "type": "object",
+  "$id": "https://smarthospital.local/events/PatientCheckedIn.v1.json",
+  "x-topic": "appointment-events"
+}

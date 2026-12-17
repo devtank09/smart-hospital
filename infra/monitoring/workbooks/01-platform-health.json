@@ -1,0 +1,295 @@
+{
+  "version": "Notebook/1.0",
+  "items": [
+    {
+      "type": 1,
+      "name": "t12",
+      "content": {
+        "json": "# 1 \u00b7 Platform and Service Health\nSmart Hospital Platform. Spec: `docs/07-observability-spec.md` \u00a77. Runbook: `monitoring/runbook.md`."
+      }
+    },
+    {
+      "type": 9,
+      "name": "parameters",
+      "content": {
+        "version": "KqlParameterItem/1.0",
+        "style": "pills",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "parameters": [
+          {
+            "id": "tr-1",
+            "version": "KqlParameterItem/1.0",
+            "name": "TimeRange",
+            "label": "Time range",
+            "type": 4,
+            "isRequired": true,
+            "value": {
+              "durationMs": 86400000
+            },
+            "typeSettings": {
+              "selectableValues": [
+                {
+                  "durationMs": 900000
+                },
+                {
+                  "durationMs": 3600000
+                },
+                {
+                  "durationMs": 14400000
+                },
+                {
+                  "durationMs": 86400000
+                },
+                {
+                  "durationMs": 604800000
+                },
+                {
+                  "durationMs": 2592000000
+                }
+              ],
+              "allowCustom": true
+            }
+          },
+          {
+            "id": "svc-1",
+            "version": "KqlParameterItem/1.0",
+            "name": "Service",
+            "label": "Service",
+            "type": 2,
+            "multiSelect": true,
+            "quote": "'",
+            "delimiter": ",",
+            "query": "AppRequests\n| distinct AppRoleName\n| order by AppRoleName asc",
+            "crossComponentResources": [
+              "__LAW_ID__"
+            ],
+            "timeContextFromParameter": "TimeRange",
+            "typeSettings": {
+              "additionalResourceOptions": [
+                "value::all"
+              ],
+              "selectAllValue": "*",
+              "showDefault": false
+            },
+            "defaultValue": "value::all",
+            "queryType": 0,
+            "resourceType": "microsoft.operationalinsights/workspaces"
+          }
+        ]
+      }
+    },
+    {
+      "type": 3,
+      "name": "q01",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "Replicas per service",
+        "query": "AzureMetrics\n| where ResourceProvider == 'MICROSOFT.APP' and MetricName == 'Replicas'\n| where '*' in ({Service}) or tolower(Resource) in ({Service})\n| summarize Replicas = max(Maximum) by bin(TimeGenerated, 5m), Service = tolower(Resource)",
+        "size": 0,
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__LAW_ID__"
+        ],
+        "visualization": "timechart"
+      },
+      "customWidth": "50"
+    },
+    {
+      "type": 3,
+      "name": "q02",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "Container restarts per service",
+        "query": "AzureMetrics\n| where ResourceProvider == 'MICROSOFT.APP' and MetricName == 'RestartCount'\n| where '*' in ({Service}) or tolower(Resource) in ({Service})\n| summarize Restarts = sum(Total) by Service = tolower(Resource)\n| order by Restarts desc",
+        "size": 0,
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__LAW_ID__"
+        ],
+        "visualization": "barchart"
+      },
+      "customWidth": "50"
+    },
+    {
+      "type": 3,
+      "name": "q03",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "CPU (cores) per service",
+        "query": "AzureMetrics\n| where ResourceProvider == 'MICROSOFT.APP' and MetricName == 'UsageNanoCores'\n| where '*' in ({Service}) or tolower(Resource) in ({Service})\n| summarize CpuCores = avg(Average) / 1e9 by bin(TimeGenerated, 5m), Service = tolower(Resource)",
+        "size": 0,
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__LAW_ID__"
+        ],
+        "visualization": "timechart"
+      },
+      "customWidth": "50"
+    },
+    {
+      "type": 3,
+      "name": "q04",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "Memory (MB) per service",
+        "query": "AzureMetrics\n| where ResourceProvider == 'MICROSOFT.APP' and MetricName == 'WorkingSetBytes'\n| where '*' in ({Service}) or tolower(Resource) in ({Service})\n| summarize MemoryMB = avg(Average) / 1048576 by bin(TimeGenerated, 5m), Service = tolower(Resource)",
+        "size": 0,
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__LAW_ID__"
+        ],
+        "visualization": "timechart"
+      },
+      "customWidth": "50"
+    },
+    {
+      "type": 3,
+      "name": "q05",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "Request rate, failure rate and p95 per service",
+        "query": "AppRequests\n| where '*' in ({Service}) or AppRoleName in ({Service})\n| summarize Requests = count(), Failed = countif(Success == false), P95ms = percentile(DurationMs, 95) by Service = AppRoleName\n| extend FailureRatePct = round(100.0 * Failed / Requests, 2)\n| project Service, Requests, FailureRatePct, P95ms\n| order by FailureRatePct desc",
+        "size": 0,
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__LAW_ID__"
+        ],
+        "visualization": "table"
+      }
+    },
+    {
+      "type": 3,
+      "name": "q06",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "Request rate per service (req / 5 min)",
+        "query": "AppRequests\n| where '*' in ({Service}) or AppRoleName in ({Service})\n| summarize Requests = count() by bin(TimeGenerated, 5m), AppRoleName",
+        "size": 0,
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__LAW_ID__"
+        ],
+        "visualization": "timechart"
+      },
+      "customWidth": "50"
+    },
+    {
+      "type": 3,
+      "name": "q07",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "Failure rate % per service",
+        "query": "AppRequests\n| where '*' in ({Service}) or AppRoleName in ({Service})\n| summarize FailurePct = 100.0 * countif(Success == false) / count() by bin(TimeGenerated, 5m), AppRoleName",
+        "size": 0,
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__LAW_ID__"
+        ],
+        "visualization": "timechart"
+      },
+      "customWidth": "50"
+    },
+    {
+      "type": 3,
+      "name": "q08",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "Availability tests",
+        "query": "AppAvailabilityResults\n| summarize Runs = count(), SuccessPct = round(100.0 * countif(Success == true) / count(), 2), AvgMs = avg(DurationMs) by Name, Location\n| order by SuccessPct asc",
+        "size": 0,
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__LAW_ID__"
+        ],
+        "visualization": "table"
+      },
+      "customWidth": "50"
+    },
+    {
+      "type": 1,
+      "name": "t09",
+      "content": {
+        "json": "### Application map\n[Open the Application Map](https://portal.azure.com/#resource__APPI_ID__/applicationMap) to see live dependencies between services, Service Bus, PostgreSQL, Azure OpenAI and AI Search."
+      }
+    },
+    {
+      "type": 3,
+      "name": "q10",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "Deployed revision per service",
+        "query": "ContainerAppSystemLogs_CL\n| where isnotempty(RevisionName_s)\n| extend Service = tostring(ContainerAppName_s)\n| where '*' in ({Service}) or Service in ({Service})\n| summarize arg_max(TimeGenerated, RevisionName_s, Reason_s) by Service\n| project Service, Revision = RevisionName_s, LastEvent = Reason_s, At = TimeGenerated",
+        "size": 0,
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__LAW_ID__"
+        ],
+        "visualization": "table"
+      }
+    },
+    {
+      "type": 3,
+      "name": "q11",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "SLO tiles",
+        "query": "let gw = AppAvailabilityResults | summarize Value = 100.0 * countif(Success == true) / count() | extend SLI = 'Gateway availability', Target = '99.5% / 30d';\nlet booking = AppRequests | where Name has 'POST' and Name has '/v1/appointments' | summarize Fast = 100.0 * countif(DurationMs < 800) / count(), Non5xx = 100.0 * countif(toint(ResultCode) < 500) / count();\nlet b1 = booking | project SLI = 'Booking < 800 ms', Value = Fast, Target = '95% / 30d';\nlet b2 = booking | project SLI = 'Booking non-5xx', Value = Non5xx, Target = '99% / 30d';\nlet agents = AppMetrics | where Name == 'sh.agent.runs' | summarize Value = 100.0 * sumif(Sum, tostring(Properties['status']) != 'failed') / sum(Sum) | extend SLI = 'Agent requests without system error', Target = '97% / 7d';\nunion gw, b1, b2, agents\n| project SLI, Value = round(Value, 2), Target",
+        "size": 0,
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__LAW_ID__"
+        ],
+        "visualization": "tiles",
+        "tileSettings": {
+          "titleContent": {
+            "columnMatch": "SLI",
+            "formatter": 1
+          },
+          "leftContent": {
+            "columnMatch": "Value",
+            "formatter": 12,
+            "formatOptions": {
+              "palette": "auto"
+            },
+            "numberFormat": {
+              "unit": 1,
+              "options": {
+                "maximumFractionDigits": 2
+              }
+            }
+          },
+          "secondaryContent": {
+            "columnMatch": "Target",
+            "formatter": 1
+          },
+          "showBorder": true
+        }
+      }
+    }
+  ],
+  "isLocked": false,
+  "fallbackResourceIds": [
+    "__LAW_ID__"
+  ]
+}

@@ -1,0 +1,19 @@
+// 08 — Admission saga progress by correlation id  [docs/07 §11 (8), own; docs/04 §8.1]
+// Purpose : for each admission (correlation id) the saga steps seen (publish/consume spans) and current stage;
+//           highlights admissions stuck after discharge without an invoice.
+// Tables  : AppRequests, AppDependencies (spans event.publish / event.consume with Properties.event_type, correlation_id)
+// Params  : lookback (default 7d)
+let lookback = 7d;
+union AppRequests, AppDependencies
+| where TimeGenerated > ago(lookback)
+| where Name in ("event.publish", "event.consume")
+| extend EventType = tostring(Properties["event_type"]), CorrelationId = tostring(Properties["correlation_id"])
+| where EventType in ("PatientAdmitted", "PatientTransferred", "MedicationDispensed", "PatientDischarged", "AdmissionCancelled", "InvoiceGenerated")
+| summarize Steps = make_set(EventType), Started = min(TimeGenerated), LastStep = max(TimeGenerated) by CorrelationId
+| extend Stage = case(
+    set_has_element(Steps, "AdmissionCancelled"), "Compensated (cancelled)",
+    set_has_element(Steps, "InvoiceGenerated"), "Completed (invoiced)",
+    set_has_element(Steps, "PatientDischarged"), "Discharged, awaiting invoice",
+    "Admitted")
+| extend StuckAfterDischarge = Stage == "Discharged, awaiting invoice" and now() - LastStep > 15m
+| order by StuckAfterDischarge desc, LastStep desc

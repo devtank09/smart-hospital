@@ -1,0 +1,81 @@
+{
+  "$defs": {
+    "PrescriptionItem": {
+      "additionalProperties": false,
+      "properties": {
+        "drug_id": {
+          "title": "Drug Id",
+          "type": "string"
+        },
+        "dose": {
+          "title": "Dose",
+          "type": "number"
+        },
+        "unit": {
+          "title": "Unit",
+          "type": "string"
+        },
+        "frequency": {
+          "title": "Frequency",
+          "type": "string"
+        },
+        "days": {
+          "title": "Days",
+          "type": "integer"
+        },
+        "route": {
+          "default": "oral",
+          "title": "Route",
+          "type": "string"
+        }
+      },
+      "required": [
+        "drug_id",
+        "dose",
+        "unit",
+        "frequency",
+        "days"
+      ],
+      "title": "PrescriptionItem",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "prescription_id": {
+      "title": "Prescription Id",
+      "type": "string"
+    },
+    "encounter_id": {
+      "title": "Encounter Id",
+      "type": "string"
+    },
+    "patient_id": {
+      "title": "Patient Id",
+      "type": "string"
+    },
+    "prescriber_id": {
+      "title": "Prescriber Id",
+      "type": "string"
+    },
+    "items": {
+      "items": {
+        "$ref": "#/$defs/PrescriptionItem"
+      },
+      "minItems": 1,
+      "title": "Items",
+      "type": "array"
+    }
+  },
+  "required": [
+    "prescription_id",
+    "encounter_id",
+    "patient_id",
+    "prescriber_id",
+    "items"
+  ],
+  "title": "PrescriptionIssued",
+  "type": "object",
+  "$id": "https://smarthospital.local/events/PrescriptionIssued.v1.json",
+  "x-topic": "emr-events"
+}

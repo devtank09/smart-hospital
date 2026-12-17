@@ -1,0 +1,10 @@
+// 02 — p95 latency by operation  [docs/07 §11 (2), required]
+// Purpose : p50/p95/p99 latency and call count per service + operation.
+// Tables  : AppRequests
+// Params  : lookback (default 24h)
+let lookback = 24h;
+AppRequests
+| where TimeGenerated > ago(lookback)
+| summarize Calls = count(), P50ms = percentile(DurationMs, 50), P95ms = percentile(DurationMs, 95), P99ms = percentile(DurationMs, 99)
+    by AppRoleName, Operation = Name
+| order by P95ms desc

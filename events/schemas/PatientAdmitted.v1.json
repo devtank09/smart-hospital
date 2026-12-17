@@ -1,0 +1,42 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "admission_id": {
+      "title": "Admission Id",
+      "type": "string"
+    },
+    "patient_id": {
+      "title": "Patient Id",
+      "type": "string"
+    },
+    "bed_id": {
+      "title": "Bed Id",
+      "type": "string"
+    },
+    "ward_code": {
+      "title": "Ward Code",
+      "type": "string"
+    },
+    "ward_type": {
+      "title": "Ward Type",
+      "type": "string"
+    },
+    "admitted_at": {
+      "format": "date-time",
+      "title": "Admitted At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "admission_id",
+    "patient_id",
+    "bed_id",
+    "ward_code",
+    "ward_type",
+    "admitted_at"
+  ],
+  "title": "PatientAdmitted",
+  "type": "object",
+  "$id": "https://smarthospital.local/events/PatientAdmitted.v1.json",
+  "x-topic": "bed-events"
+}

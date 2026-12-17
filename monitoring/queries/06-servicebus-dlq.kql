@@ -1,0 +1,21 @@
+// 06 — Service Bus dead-letter queue  [docs/07 §11 (6), required]
+// Purpose : dead-lettered events per consumer service and event type, the error codes logged with them
+//           (EVENT_DEAD_LETTER), and the namespace-level DLQ count from platform metrics.
+// Tables  : AppMetrics (sh.events.dead_lettered), AppTraces (error_code), AzureMetrics (DeadletteredMessages;
+//           requires the namespace diagnostic setting AllMetrics -> law-smarthospital)
+// Params  : lookback (default 24h)
+let lookback = 24h;
+let byConsumer = AppMetrics
+| where TimeGenerated > ago(lookback) and Name == "sh.events.dead_lettered"
+| summarize DeadLettered = sum(Sum) by Consumer = AppRoleName, EventType = tostring(Properties["event_type"]);
+let reasons = AppTraces
+| where TimeGenerated > ago(lookback) and tostring(Properties["error_code"]) == "EVENT_DEAD_LETTER"
+| summarize LastReason = take_any(tostring(Properties["reason"])), LastSeen = max(TimeGenerated)
+    by Consumer = AppRoleName, EventType = tostring(Properties["event_type"]);
+byConsumer
+| join kind=leftouter reasons on Consumer, EventType
+| project Consumer, EventType, DeadLettered, LastReason, LastSeen
+| order by DeadLettered desc
+// Namespace level:
+// AzureMetrics | where ResourceProvider == "MICROSOFT.SERVICEBUS" and MetricName == "DeadletteredMessages"
+// | summarize max(Maximum) by bin(TimeGenerated, 5m)

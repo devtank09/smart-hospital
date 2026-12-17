@@ -1,0 +1,47 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "appointment_id": {
+      "title": "Appointment Id",
+      "type": "string"
+    },
+    "patient_id": {
+      "title": "Patient Id",
+      "type": "string"
+    },
+    "doctor_id": {
+      "title": "Doctor Id",
+      "type": "string"
+    },
+    "department_code": {
+      "title": "Department Code",
+      "type": "string"
+    },
+    "slot_start": {
+      "format": "date-time",
+      "title": "Slot Start",
+      "type": "string"
+    },
+    "channel": {
+      "enum": [
+        "agent",
+        "portal",
+        "reception"
+      ],
+      "title": "Channel",
+      "type": "string"
+    }
+  },
+  "required": [
+    "appointment_id",
+    "patient_id",
+    "doctor_id",
+    "department_code",
+    "slot_start",
+    "channel"
+  ],
+  "title": "AppointmentBooked",
+  "type": "object",
+  "$id": "https://smarthospital.local/events/AppointmentBooked.v1.json",
+  "x-topic": "appointment-events"
+}

@@ -1,0 +1,38 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "waitlist_id": {
+      "title": "Waitlist Id",
+      "type": "string"
+    },
+    "patient_id": {
+      "title": "Patient Id",
+      "type": "string"
+    },
+    "slot_start": {
+      "format": "date-time",
+      "title": "Slot Start",
+      "type": "string"
+    },
+    "doctor_id": {
+      "title": "Doctor Id",
+      "type": "string"
+    },
+    "offer_expires_at": {
+      "format": "date-time",
+      "title": "Offer Expires At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "waitlist_id",
+    "patient_id",
+    "slot_start",
+    "doctor_id",
+    "offer_expires_at"
+  ],
+  "title": "WaitlistSlotOffered",
+  "type": "object",
+  "$id": "https://smarthospital.local/events/WaitlistSlotOffered.v1.json",
+  "x-topic": "appointment-events"
+}

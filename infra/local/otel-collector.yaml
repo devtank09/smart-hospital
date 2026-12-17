@@ -1,0 +1,23 @@
+# Local OpenTelemetry collector: services export OTLP here; traces go to Jaeger (http://localhost:16686).
+receivers:
+  otlp:
+    protocols:
+      grpc: { endpoint: 0.0.0.0:4317 }
+      http: { endpoint: 0.0.0.0:4318 }
+processors:
+  batch: {}
+  attributes/pii:
+    actions:   # safety net: never export these attributes (docs/07 §13)
+      - { key: patient_name, action: delete }
+      - { key: phone, action: delete }
+      - { key: email, action: delete }
+exporters:
+  otlp/jaeger:
+    endpoint: jaeger:4317
+    tls: { insecure: true }
+  debug:
+    verbosity: basic
+service:
+  pipelines:
+    traces:  { receivers: [otlp], processors: [attributes/pii, batch], exporters: [otlp/jaeger] }
+    metrics: { receivers: [otlp], processors: [batch], exporters: [debug] }

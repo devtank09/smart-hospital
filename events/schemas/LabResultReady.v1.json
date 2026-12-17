@@ -1,0 +1,44 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "order_id": {
+      "title": "Order Id",
+      "type": "string"
+    },
+    "patient_id": {
+      "title": "Patient Id",
+      "type": "string"
+    },
+    "ordering_doctor_id": {
+      "title": "Ordering Doctor Id",
+      "type": "string"
+    },
+    "result_ref": {
+      "title": "Result Ref",
+      "type": "string"
+    },
+    "abnormal": {
+      "title": "Abnormal",
+      "type": "boolean"
+    },
+    "test_codes": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Test Codes",
+      "type": "array"
+    }
+  },
+  "required": [
+    "order_id",
+    "patient_id",
+    "ordering_doctor_id",
+    "result_ref",
+    "abnormal",
+    "test_codes"
+  ],
+  "title": "LabResultReady",
+  "type": "object",
+  "$id": "https://smarthospital.local/events/LabResultReady.v1.json",
+  "x-topic": "lab-events"
+}

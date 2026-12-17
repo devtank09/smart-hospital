@@ -1,0 +1,55 @@
+{
+  "$defs": {
+    "DispensedItem": {
+      "additionalProperties": false,
+      "properties": {
+        "drug_id": {
+          "title": "Drug Id",
+          "type": "string"
+        },
+        "qty": {
+          "title": "Qty",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "drug_id",
+        "qty"
+      ],
+      "title": "DispensedItem",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "dispense_id": {
+      "title": "Dispense Id",
+      "type": "string"
+    },
+    "prescription_id": {
+      "title": "Prescription Id",
+      "type": "string"
+    },
+    "patient_id": {
+      "title": "Patient Id",
+      "type": "string"
+    },
+    "items": {
+      "items": {
+        "$ref": "#/$defs/DispensedItem"
+      },
+      "title": "Items",
+      "type": "array"
+    }
+  },
+  "required": [
+    "dispense_id",
+    "prescription_id",
+    "patient_id",
+    "items"
+  ],
+  "title": "MedicationDispensed",
+  "type": "object",
+  "$id": "https://smarthospital.local/events/MedicationDispensed.v1.json",
+  "x-topic": "pharmacy-events"
+}

@@ -1,0 +1,22 @@
+[
+  "identity-service",
+  "patient-service",
+  "doctor-staff-service",
+  "appointment-service",
+  "emr-service",
+  "lab-service",
+  "pharmacy-service",
+  "billing-service",
+  "bed-ward-service",
+  "notification-service",
+  "mcp-servers",
+  "orchestrator",
+  "agent-concierge",
+  "agent-triage",
+  "agent-clinical-docs",
+  "agent-lab-results",
+  "agent-pharmacy-safety",
+  "agent-billing-insurance",
+  "agent-operations",
+  "web"
+]

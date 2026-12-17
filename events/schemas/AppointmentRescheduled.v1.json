@@ -1,0 +1,38 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "appointment_id": {
+      "title": "Appointment Id",
+      "type": "string"
+    },
+    "patient_id": {
+      "title": "Patient Id",
+      "type": "string"
+    },
+    "doctor_id": {
+      "title": "Doctor Id",
+      "type": "string"
+    },
+    "old_slot_start": {
+      "format": "date-time",
+      "title": "Old Slot Start",
+      "type": "string"
+    },
+    "new_slot_start": {
+      "format": "date-time",
+      "title": "New Slot Start",
+      "type": "string"
+    }
+  },
+  "required": [
+    "appointment_id",
+    "patient_id",
+    "doctor_id",
+    "old_slot_start",
+    "new_slot_start"
+  ],
+  "title": "AppointmentRescheduled",
+  "type": "object",
+  "$id": "https://smarthospital.local/events/AppointmentRescheduled.v1.json",
+  "x-topic": "appointment-events"
+}

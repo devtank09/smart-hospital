@@ -1,0 +1,14 @@
+// 05 — Forbidden access by role  [docs/07 §11 (5), required]
+// Purpose : 403 / access.denied events per role and service, plus HTTP 403 counts per service.
+// Tables  : AppTraces (audit records, Properties.audit == "true"; run in law-smarthospital-audit),
+//           AppRequests (403 responses; operational workspace)
+// Params  : lookback (default 24h)
+let lookback = 24h;
+AppTraces
+| where TimeGenerated > ago(lookback)
+| where tostring(Properties["event"]) == "access.denied"
+| summarize Forbidden = count(), FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated)
+    by Role = tostring(Properties["user_role"]), Service = coalesce(tostring(Properties["service"]), AppRoleName),
+       Operation = tostring(Properties["operation"])
+| order by Forbidden desc
+// Variant (operational workspace): AppRequests | where ResultCode == "403" | summarize count() by AppRoleName, Name

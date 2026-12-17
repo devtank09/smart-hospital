@@ -1,0 +1,15 @@
+// 11 — Outbox backlog by service  [docs/07 §11 (11), own; docs/04 §5]
+// Purpose : pending outbox rows per service over time (observable gauge sh.outbox.pending) and publish failures.
+// Tables  : AppMetrics (sh.outbox.pending), AppTraces (error_code EVENT_PUBLISH_FAILED)
+// Params  : lookback (default 6h)
+let lookback = 6h;
+let backlog = AppMetrics
+| where TimeGenerated > ago(lookback) and Name == "sh.outbox.pending"
+| summarize Pending = max(Max) by Service = coalesce(tostring(Properties["service"]), AppRoleName), bin(TimeGenerated, 5m);
+let failures = AppTraces
+| where TimeGenerated > ago(lookback) and tostring(Properties["error_code"]) == "EVENT_PUBLISH_FAILED"
+| summarize PublishFailures = count() by Service = AppRoleName, bin(TimeGenerated, 5m);
+backlog
+| join kind=leftouter failures on Service, TimeGenerated
+| project TimeGenerated, Service, Pending, PublishFailures = coalesce(PublishFailures, 0)
+| order by TimeGenerated desc, Pending desc

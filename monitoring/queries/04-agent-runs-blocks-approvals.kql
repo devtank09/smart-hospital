@@ -1,0 +1,24 @@
+// 04 — Agent runs, guardrail blocks and approvals  [docs/07 §11 (4), required]
+// Purpose : per agent: runs by status, guardrail blocks, approvals by outcome and average approval wait.
+// Tables  : AppMetrics (sh.agent.runs, sh.agent.guardrail_blocks, sh.agent.approvals, sh.agent.approval_wait_ms)
+// Params  : lookback (default 24h)
+let lookback = 24h;
+let m = AppMetrics | where TimeGenerated > ago(lookback) | extend Agent = tostring(Properties["agent"]);
+let runs = m | where Name == "sh.agent.runs"
+    | summarize RunsOk = sumif(Sum, tostring(Properties["status"]) == "ok"),
+                RunsFailed = sumif(Sum, tostring(Properties["status"]) == "failed"),
+                RunsBlocked = sumif(Sum, tostring(Properties["status"]) == "blocked") by Agent;
+let blocks = m | where Name == "sh.agent.guardrail_blocks" | summarize GuardrailBlocks = sum(Sum) by Agent;
+let approvals = m | where Name == "sh.agent.approvals"
+    | summarize Approved = sumif(Sum, tostring(Properties["outcome"]) == "approved"),
+                Rejected = sumif(Sum, tostring(Properties["outcome"]) == "rejected"),
+                Expired = sumif(Sum, tostring(Properties["outcome"]) == "expired") by Agent;
+let waits = m | where Name == "sh.agent.approval_wait_ms"
+    | summarize AvgApprovalWaitMin = round(sum(Sum) / sum(ItemCount) / 60000, 1) by Agent;
+runs
+| join kind=fullouter blocks on Agent
+| join kind=fullouter approvals on Agent
+| join kind=fullouter waits on Agent
+| project Agent = coalesce(Agent, Agent1, Agent2, Agent3), RunsOk, RunsFailed, RunsBlocked,
+    GuardrailBlocks, Approved, Rejected, Expired, AvgApprovalWaitMin
+| order by Agent asc

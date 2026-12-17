@@ -1,0 +1,19 @@
+// 09 — Approvals waiting > 15 min  [docs/07 §11 (9), own]
+// Purpose : approval requests created by the orchestrator that have no decision after 15 minutes
+//           (approval.requested log without a matching approval.decided / approval.expired).
+// Tables  : AppTraces (orchestrator logs: Properties.event, approval_id, agent, role)
+// Params  : lookback (default 2d), waitThreshold (15m)
+let lookback = 2d;
+let waitThreshold = 15m;
+let requested = AppTraces
+| where TimeGenerated > ago(lookback) and tostring(Properties["event"]) == "approval.requested"
+| project RequestedAt = TimeGenerated, ApprovalId = tostring(Properties["approval_id"]),
+    Agent = tostring(Properties["agent"]), ApproverRole = tostring(Properties["role"]), CorrelationId = tostring(Properties["correlation_id"]);
+let closed = AppTraces
+| where TimeGenerated > ago(lookback) and tostring(Properties["event"]) in ("approval.decided", "approval.expired")
+| project ApprovalId = tostring(Properties["approval_id"]);
+requested
+| join kind=leftanti closed on ApprovalId
+| extend WaitingMin = datetime_diff("minute", now(), RequestedAt)
+| where now() - RequestedAt > waitThreshold
+| order by WaitingMin desc

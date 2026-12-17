@@ -1,0 +1,11 @@
+[project]
+name = "emr-service"
+version = "0.1.0"
+requires-python = ">=3.11,<3.12"
+dependencies = ["sh-common"]
+
+[tool.uv.sources]
+sh-common = { workspace = true }
+
+[tool.uv]
+package = false

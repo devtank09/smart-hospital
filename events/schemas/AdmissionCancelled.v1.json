@@ -1,0 +1,26 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "admission_id": {
+      "title": "Admission Id",
+      "type": "string"
+    },
+    "patient_id": {
+      "title": "Patient Id",
+      "type": "string"
+    },
+    "reason_code": {
+      "title": "Reason Code",
+      "type": "string"
+    }
+  },
+  "required": [
+    "admission_id",
+    "patient_id",
+    "reason_code"
+  ],
+  "title": "AdmissionCancelled",
+  "type": "object",
+  "$id": "https://smarthospital.local/events/AdmissionCancelled.v1.json",
+  "x-topic": "bed-events"
+}

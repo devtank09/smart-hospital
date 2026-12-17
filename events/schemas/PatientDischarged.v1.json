@@ -1,0 +1,42 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "admission_id": {
+      "title": "Admission Id",
+      "type": "string"
+    },
+    "patient_id": {
+      "title": "Patient Id",
+      "type": "string"
+    },
+    "bed_id": {
+      "title": "Bed Id",
+      "type": "string"
+    },
+    "discharged_at": {
+      "format": "date-time",
+      "title": "Discharged At",
+      "type": "string"
+    },
+    "bed_days": {
+      "title": "Bed Days",
+      "type": "integer"
+    },
+    "ward_type": {
+      "title": "Ward Type",
+      "type": "string"
+    }
+  },
+  "required": [
+    "admission_id",
+    "patient_id",
+    "bed_id",
+    "discharged_at",
+    "bed_days",
+    "ward_type"
+  ],
+  "title": "PatientDischarged",
+  "type": "object",
+  "$id": "https://smarthospital.local/events/PatientDischarged.v1.json",
+  "x-topic": "bed-events"
+}

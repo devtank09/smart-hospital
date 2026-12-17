@@ -1,0 +1,31 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "drug_id": {
+      "title": "Drug Id",
+      "type": "string"
+    },
+    "category": {
+      "title": "Category",
+      "type": "string"
+    },
+    "level": {
+      "title": "Level",
+      "type": "integer"
+    },
+    "reorder_level": {
+      "title": "Reorder Level",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "drug_id",
+    "category",
+    "level",
+    "reorder_level"
+  ],
+  "title": "StockBelowReorderLevel",
+  "type": "object",
+  "$id": "https://smarthospital.local/events/StockBelowReorderLevel.v1.json",
+  "x-topic": "pharmacy-events"
+}

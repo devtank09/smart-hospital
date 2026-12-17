@@ -1,0 +1,186 @@
+# Local Smart Hospital platform (Phase 9). Usage:
+#   cp .env.example .env && docker compose up -d --build
+#   Gateway: http://localhost:8080   Web: http://localhost:3000   Jaeger traces: http://localhost:16686
+# Images are built from the repo root; Dockerfiles live next to each service/agent.
+
+
+x-svc-env: &svc-env
+  ENVIRONMENT: local
+  LOG_LEVEL: INFO
+  SB_ENABLED: "true"
+  SERVICEBUS_CONNECTION_STRING: "Endpoint=sb://servicebus;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;"
+  JWT_PUBLIC_KEY_URL: http://identity-service:8000/.well-known/jwks.json
+  IDENTITY_URL: http://identity-service:8000
+  SYSTEM_CLIENT_ID: platform
+  SYSTEM_CLIENT_SECRET: ${SYSTEM_CLIENT_SECRET:-local-system-secret}
+  PATIENT_REF_HMAC_KEY: ${PATIENT_REF_HMAC_KEY:-local-dev-hmac-key-change-me}
+  DB_AUTO_CREATE: "true"
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+  APPLICATIONINSIGHTS_CONNECTION_STRING: ${APPLICATIONINSIGHTS_CONNECTION_STRING:-}
+  # internal service URLs (docs/08 §5)
+  PATIENT_URL: http://patient-service:8000
+  DOCTOR_STAFF_URL: http://doctor-staff-service:8000
+  APPOINTMENT_URL: http://appointment-service:8000
+  EMR_URL: http://emr-service:8000
+  LAB_URL: http://lab-service:8000
+  PHARMACY_URL: http://pharmacy-service:8000
+  BILLING_URL: http://billing-service:8000
+  BED_WARD_URL: http://bed-ward-service:8000
+  NOTIFICATION_URL: http://notification-service:8000
+
+x-agent-env: &agent-env
+  <<: *svc-env
+  AOAI_ENDPOINT: ${AOAI_ENDPOINT:-}
+  CHAT_DEPLOYMENT: ${CHAT_DEPLOYMENT:-chat}
+  EMBED_DEPLOYMENT: ${EMBED_DEPLOYMENT:-embed}
+  SEARCH_ENDPOINT: ${SEARCH_ENDPOINT:-}
+  SEARCH_INDEX: ${SEARCH_INDEX:-kb-hospital}
+  LLM_MODE: ${LLM_MODE:-azure}
+  MCP_BASE_URL: http://mcp-servers:8000
+  MAX_TOKENS_PER_REQUEST: "1500"
+  DAILY_TOKEN_BUDGET: "200000"
+
+x-svc: &svc
+  restart: unless-stopped
+  depends_on:
+    postgres: { condition: service_healthy }
+    servicebus: { condition: service_started }
+
+services:
+  postgres:
+    image: postgres:16
+    environment: { POSTGRES_PASSWORD: "${PG_PASSWORD:-postgres-local-only}" }
+    volumes: [ "./infra/local/postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro", "pgdata:/var/lib/postgresql/data" ]
+    ports: [ "5432:5432" ]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U postgres"], interval: 5s, retries: 20 }
+
+  sqledge:
+    image: mcr.microsoft.com/azure-sql-edge:latest
+    environment: { ACCEPT_EULA: "Y", MSSQL_SA_PASSWORD: "${SB_SQL_PASSWORD:-Str0ng!LocalOnly#2026}" }
+
+  servicebus:
+    image: mcr.microsoft.com/azure-messaging/servicebus-emulator:latest
+    volumes: [ "./infra/servicebus-emulator/config.json:/ServiceBus_Emulator/ConfigFiles/Config.json:ro" ]
+    environment: { SQL_SERVER: sqledge, MSSQL_SA_PASSWORD: "${SB_SQL_PASSWORD:-Str0ng!LocalOnly#2026}", ACCEPT_EULA: "Y" }
+    depends_on: [ sqledge ]
+    ports: [ "5672:5672" ]
+
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite:latest
+    command: azurite-blob --blobHost 0.0.0.0 --skipApiVersionCheck
+    ports: [ "10000:10000" ]
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.62.0
+    environment: { COLLECTOR_OTLP_ENABLED: "true" }
+    ports: [ "16686:16686" ]
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.116.0
+    command: [ "--config=/etc/otelcol/config.yaml" ]
+    volumes: [ "./infra/local/otel-collector.yaml:/etc/otelcol/config.yaml:ro" ]
+    depends_on: [ jaeger ]
+
+  gateway:
+    image: nginx:1.27-alpine
+    volumes: [ "./infra/local/nginx.conf:/etc/nginx/nginx.conf:ro" ]
+    ports: [ "8080:8080" ]
+    depends_on: [ identity-service ]
+
+  web:
+    build: { context: ./web, args: { VITE_API_BASE: "http://localhost:8080/api" } }
+    ports: [ "3000:80" ]
+
+  # ---------------- business services ----------------
+  identity-service:
+    <<: *svc
+    build: { context: ., dockerfile: services/identity/Dockerfile }
+    environment:
+      <<: *svc-env
+      DATABASE_URL: "postgresql+asyncpg://postgres:${PG_PASSWORD:-postgres-local-only}@postgres:5432/identity"
+      SB_ENABLED: "false"
+      SEED_DEMO_USERS: "true"
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-Passw0rd!}
+      SYSTEM_CLIENTS: "platform:${SYSTEM_CLIENT_SECRET:-local-system-secret}:platform"
+      PUBLIC_BASE_URL: http://identity-service:8000
+
+  patient-service:
+    <<: *svc
+    build: { context: ., dockerfile: services/patient/Dockerfile }
+    environment: { <<: *svc-env, DATABASE_URL: "postgresql+asyncpg://postgres:${PG_PASSWORD:-postgres-local-only}@postgres:5432/patient" }
+
+  doctor-staff-service:
+    <<: *svc
+    build: { context: ., dockerfile: services/doctor_staff/Dockerfile }
+    environment: { <<: *svc-env, DATABASE_URL: "postgresql+asyncpg://postgres:${PG_PASSWORD:-postgres-local-only}@postgres:5432/doctor_staff" }
+
+  appointment-service:
+    <<: *svc
+    build: { context: ., dockerfile: services/appointment/Dockerfile }
+    environment: { <<: *svc-env, DATABASE_URL: "postgresql+asyncpg://postgres:${PG_PASSWORD:-postgres-local-only}@postgres:5432/appointment" }
+
+  emr-service:
+    <<: *svc
+    build: { context: ., dockerfile: services/emr/Dockerfile }
+    environment: { <<: *svc-env, DATABASE_URL: "postgresql+asyncpg://postgres:${PG_PASSWORD:-postgres-local-only}@postgres:5432/emr" }
+
+  lab-service:
+    <<: *svc
+    build: { context: ., dockerfile: services/lab/Dockerfile }
+    environment: { <<: *svc-env, DATABASE_URL: "postgresql+asyncpg://postgres:${PG_PASSWORD:-postgres-local-only}@postgres:5432/lab", CRITICAL_ACK_TARGET_SEC: "300" }
+
+  pharmacy-service:
+    <<: *svc
+    build: { context: ., dockerfile: services/pharmacy/Dockerfile }
+    environment: { <<: *svc-env, DATABASE_URL: "postgresql+asyncpg://postgres:${PG_PASSWORD:-postgres-local-only}@postgres:5432/pharmacy" }
+
+  billing-service:
+    <<: *svc
+    build: { context: ., dockerfile: services/billing/Dockerfile }
+    environment:
+      <<: *svc-env
+      DATABASE_URL: "postgresql+asyncpg://postgres:${PG_PASSWORD:-postgres-local-only}@postgres:5432/billing"
+      BLOB_CONNECTION_STRING: "DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;"
+
+  bed-ward-service:
+    <<: *svc
+    build: { context: ., dockerfile: services/bed_ward/Dockerfile }
+    environment: { <<: *svc-env, DATABASE_URL: "postgresql+asyncpg://postgres:${PG_PASSWORD:-postgres-local-only}@postgres:5432/bed_ward" }
+
+  notification-service:
+    <<: *svc
+    build: { context: ., dockerfile: services/notification/Dockerfile }
+    environment: { <<: *svc-env, DATABASE_URL: "postgresql+asyncpg://postgres:${PG_PASSWORD:-postgres-local-only}@postgres:5432/notification", MOCK_PROVIDER_FAILURE_RATE: "0.05" }
+
+  # ---------------- agent layer ----------------
+  mcp-servers:
+    <<: *svc
+    build: { context: ., dockerfile: agents/mcp_servers/Dockerfile }
+    environment: { <<: *agent-env }
+
+  orchestrator:
+    <<: *svc
+    build: { context: ., dockerfile: agents/orchestrator/Dockerfile }
+    environment:
+      <<: *agent-env
+      DATABASE_URL: "postgresql+asyncpg://postgres:${PG_PASSWORD:-postgres-local-only}@postgres:5432/orchestrator"
+      CHECKPOINTER: postgres
+      APPROVAL_TIMEOUT_MIN: "60"
+      A2A_CONCIERGE_URL: http://agent-concierge:8000
+      A2A_TRIAGE_URL: http://agent-triage:8000
+      A2A_CLINICAL_DOCS_URL: http://agent-clinical-docs:8000
+      A2A_LAB_RESULTS_URL: http://agent-lab-results:8000
+      A2A_PHARMACY_SAFETY_URL: http://agent-pharmacy-safety:8000
+      A2A_BILLING_INSURANCE_URL: http://agent-billing-insurance:8000
+      A2A_OPERATIONS_URL: http://agent-operations:8000
+
+  agent-concierge:        { <<: *svc, build: { context: ., dockerfile: agents/concierge/Dockerfile },         environment: { <<: *agent-env, SB_ENABLED: "false" } }
+  agent-triage:           { <<: *svc, build: { context: ., dockerfile: agents/triage/Dockerfile },            environment: { <<: *agent-env, SB_ENABLED: "false" } }
+  agent-clinical-docs:    { <<: *svc, build: { context: ., dockerfile: agents/clinical_docs/Dockerfile },     environment: { <<: *agent-env, SB_ENABLED: "false" } }
+  agent-lab-results:      { <<: *svc, build: { context: ., dockerfile: agents/lab_results/Dockerfile },       environment: { <<: *agent-env, SB_ENABLED: "false" } }
+  agent-pharmacy-safety:  { <<: *svc, build: { context: ., dockerfile: agents/pharmacy_safety/Dockerfile },   environment: { <<: *agent-env, SB_ENABLED: "false" } }
+  agent-billing-insurance: { <<: *svc, build: { context: ., dockerfile: agents/billing_insurance/Dockerfile }, environment: { <<: *agent-env, SB_ENABLED: "false" } }
+  agent-operations:       { <<: *svc, build: { context: ., dockerfile: agents/operations/Dockerfile },        environment: { <<: *agent-env, SB_ENABLED: "false" } }
+
+volumes:
+  pgdata: {}

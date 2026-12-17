@@ -1,0 +1,14 @@
+// 07 — Slowest endpoints vs SLO  [docs/07 §11 (7), own]
+// Purpose : top endpoints by p95 with the share of requests under the 800 ms booking SLO threshold;
+//           flags endpoints whose fast-request share is below the 95% target.
+// Tables  : AppRequests
+// Params  : lookback (default 24h), sloMs (800), sloTargetPct (95)
+let lookback = 24h;
+let sloMs = 800;
+let sloTargetPct = 95.0;
+AppRequests
+| where TimeGenerated > ago(lookback)
+| summarize Calls = count(), P95ms = percentile(DurationMs, 95), UnderSloPct = round(100.0 * countif(DurationMs < sloMs) / count(), 2)
+    by AppRoleName, Operation = Name
+| extend MeetsSlo = UnderSloPct >= sloTargetPct
+| top 20 by P95ms desc

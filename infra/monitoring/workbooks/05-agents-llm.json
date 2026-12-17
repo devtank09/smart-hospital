@@ -1,0 +1,229 @@
+{
+  "version": "Notebook/1.0",
+  "items": [
+    {
+      "type": 1,
+      "name": "t48",
+      "content": {
+        "json": "# 5 \u00b7 Agents and LLM\nSmart Hospital Platform. Spec: `docs/07-observability-spec.md` \u00a77. Runbook: `monitoring/runbook.md`."
+      }
+    },
+    {
+      "type": 9,
+      "name": "parameters",
+      "content": {
+        "version": "KqlParameterItem/1.0",
+        "style": "pills",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "parameters": [
+          {
+            "id": "tr-1",
+            "version": "KqlParameterItem/1.0",
+            "name": "TimeRange",
+            "label": "Time range",
+            "type": 4,
+            "isRequired": true,
+            "value": {
+              "durationMs": 86400000
+            },
+            "typeSettings": {
+              "selectableValues": [
+                {
+                  "durationMs": 900000
+                },
+                {
+                  "durationMs": 3600000
+                },
+                {
+                  "durationMs": 14400000
+                },
+                {
+                  "durationMs": 86400000
+                },
+                {
+                  "durationMs": 604800000
+                },
+                {
+                  "durationMs": 2592000000
+                }
+              ],
+              "allowCustom": true
+            }
+          },
+          {
+            "id": "svc-1",
+            "version": "KqlParameterItem/1.0",
+            "name": "Service",
+            "label": "Service",
+            "type": 2,
+            "multiSelect": true,
+            "quote": "'",
+            "delimiter": ",",
+            "query": "AppRequests\n| distinct AppRoleName\n| order by AppRoleName asc",
+            "crossComponentResources": [
+              "__LAW_ID__"
+            ],
+            "timeContextFromParameter": "TimeRange",
+            "typeSettings": {
+              "additionalResourceOptions": [
+                "value::all"
+              ],
+              "selectAllValue": "*",
+              "showDefault": false
+            },
+            "defaultValue": "value::all",
+            "queryType": 0,
+            "resourceType": "microsoft.operationalinsights/workspaces"
+          }
+        ]
+      }
+    },
+    {
+      "type": 3,
+      "name": "q40",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "Agent runs by agent and status",
+        "query": "AppMetrics\n| where Name == \"sh.agent.runs\"\n| where '*' in ({Service}) or AppRoleName in ({Service})\n| summarize Runs = sum(Sum) by Agent = tostring(Properties['agent']), Status = tostring(Properties['status'])",
+        "size": 0,
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__LAW_ID__"
+        ],
+        "visualization": "barchart"
+      },
+      "customWidth": "50"
+    },
+    {
+      "type": 3,
+      "name": "q41",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "Agent run duration p50 / p95 (ms)",
+        "query": "union AppRequests, AppDependencies\n| where '*' in ({Service}) or AppRoleName in ({Service})\n| where Name == 'agent.run'\n| summarize Runs = count(), P50ms = percentile(DurationMs, 50), P95ms = percentile(DurationMs, 95) by Agent = tostring(Properties['agent'])\n| order by P95ms desc",
+        "size": 0,
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__LAW_ID__"
+        ],
+        "visualization": "table"
+      },
+      "customWidth": "50"
+    },
+    {
+      "type": 3,
+      "name": "q42",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "Guardrail blocks by rule",
+        "query": "AppMetrics\n| where Name == \"sh.agent.guardrail_blocks\"\n| where '*' in ({Service}) or AppRoleName in ({Service})\n| summarize Blocks = sum(Sum) by bin(TimeGenerated, 1h), Rule = tostring(Properties['rule'])",
+        "size": 0,
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__LAW_ID__"
+        ],
+        "visualization": "barchart"
+      },
+      "customWidth": "50"
+    },
+    {
+      "type": 3,
+      "name": "q43",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "Approvals by outcome and wait time",
+        "query": "let outcomes = AppMetrics | where Name == 'sh.agent.approvals' | summarize Count = sum(Sum) by Agent = tostring(Properties['agent']), Outcome = tostring(Properties['outcome']);\nlet waits = AppMetrics | where Name == 'sh.agent.approval_wait_ms' | summarize AvgWaitMin = round(sum(Sum) / sum(ItemCount) / 60000, 1), MaxWaitMin = round(max(Max) / 60000, 1) by Agent = tostring(Properties['agent']);\noutcomes\n| summarize Approved = sumif(Count, Outcome == 'approved'), Rejected = sumif(Count, Outcome == 'rejected'), Expired = sumif(Count, Outcome == 'expired') by Agent\n| join kind=fullouter waits on Agent\n| project Agent = coalesce(Agent, Agent1), Approved, Rejected, Expired, AvgWaitMin, MaxWaitMin",
+        "size": 0,
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__LAW_ID__"
+        ],
+        "visualization": "table"
+      },
+      "customWidth": "50"
+    },
+    {
+      "type": 3,
+      "name": "q44",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "Tokens and estimated cost per agent per day (USD)",
+        "query": "// Prices per 1K tokens are illustrative; adjust to the deployment's price sheet.\nlet promptPer1k = 0.00015; let completionPer1k = 0.0006; let embedPer1k = 0.00002;\nAppMetrics\n| where Name == \"sh.llm.tokens\"\n| where '*' in ({Service}) or AppRoleName in ({Service})\n| extend Agent = tostring(Properties['agent']), Kind = tostring(Properties['kind'])\n| summarize Tokens = sum(Sum) by Day = bin(TimeGenerated, 1d), Agent, Kind\n| extend CostUsd = Tokens / 1000 * case(Kind == 'prompt', promptPer1k, Kind == 'completion', completionPer1k, embedPer1k)\n| summarize Tokens = sum(Tokens), EstCostUsd = round(sum(CostUsd), 4) by Day, Agent\n| order by Day desc, EstCostUsd desc",
+        "size": 0,
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__LAW_ID__"
+        ],
+        "visualization": "table"
+      }
+    },
+    {
+      "type": 3,
+      "name": "q45",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "Model latency p95 (ms) by deployment",
+        "query": "union AppRequests, AppDependencies\n| where '*' in ({Service}) or AppRoleName in ({Service})\n| where Name == 'llm.call'\n| summarize P95ms = percentile(DurationMs, 95) by bin(TimeGenerated, 15m), Deployment = tostring(Properties['deployment'])",
+        "size": 0,
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__LAW_ID__"
+        ],
+        "visualization": "timechart"
+      },
+      "customWidth": "50"
+    },
+    {
+      "type": 3,
+      "name": "q46",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "LLM 429 rate %",
+        "query": "let calls = union AppRequests, AppDependencies | where Name == 'llm.call' | summarize Calls = count() by TimeGenerated = bin(TimeGenerated, 15m);\nlet throttled = AppMetrics | where Name == 'sh.llm.errors' and tostring(Properties['code']) == '429' | summarize Throttled = sum(Sum) by TimeGenerated = bin(TimeGenerated, 15m);\ncalls\n| join kind=leftouter throttled on TimeGenerated\n| project TimeGenerated, RatePct = 100.0 * coalesce(Throttled, 0.0) / Calls",
+        "size": 0,
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__LAW_ID__"
+        ],
+        "visualization": "timechart"
+      },
+      "customWidth": "50"
+    },
+    {
+      "type": 3,
+      "name": "q47",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "RAG retrieval latency and empty-result rate",
+        "query": "let rag = union AppRequests, AppDependencies | where Name == 'rag.retrieve' | summarize Retrievals = count(), P95ms = percentile(DurationMs, 95) by Agent = tostring(Properties['agent']);\nlet empty = AppMetrics | where Name == 'sh.rag.empty_results' | summarize Empty = sum(Sum) by Agent = tostring(Properties['agent']);\nrag\n| join kind=leftouter empty on Agent\n| project Agent, Retrievals, P95ms, EmptyRatePct = round(100.0 * coalesce(Empty, 0.0) / Retrievals, 1)",
+        "size": 0,
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__LAW_ID__"
+        ],
+        "visualization": "table"
+      }
+    }
+  ],
+  "isLocked": false,
+  "fallbackResourceIds": [
+    "__LAW_ID__"
+  ]
+}

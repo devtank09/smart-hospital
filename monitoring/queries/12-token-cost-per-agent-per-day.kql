@@ -1,0 +1,22 @@
+// 12 — Token usage and estimated cost per agent per day  [docs/07 §11 (12), own]
+// Purpose : prompt / completion / embedding tokens per agent per day and an estimated USD cost,
+//           compared against DAILY_TOKEN_BUDGET.
+// Tables  : AppMetrics (sh.llm.tokens with Properties.agent, kind, deployment)
+// Params  : lookback (7d), prices per 1K tokens (illustrative; update from the Azure OpenAI price sheet), dailyBudget
+let lookback = 7d;
+let promptPer1k = 0.00015;
+let completionPer1k = 0.0006;
+let embedPer1k = 0.00002;
+let dailyBudget = 200000;
+AppMetrics
+| where TimeGenerated > ago(lookback) and Name == "sh.llm.tokens"
+| extend Agent = tostring(Properties["agent"]), Kind = tostring(Properties["kind"])
+| summarize Tokens = sum(Sum) by Day = bin(TimeGenerated, 1d), Agent, Kind
+| extend CostUsd = Tokens / 1000 * case(Kind == "prompt", promptPer1k, Kind == "completion", completionPer1k, embedPer1k)
+| summarize Tokens = sum(Tokens), EstCostUsd = round(sum(CostUsd), 4) by Day, Agent
+| join kind=inner (
+    AppMetrics | where TimeGenerated > ago(lookback) and Name == "sh.llm.tokens"
+    | summarize DayTotal = sum(Sum) by Day = bin(TimeGenerated, 1d)) on Day
+| extend DayOverBudget = DayTotal > dailyBudget
+| project Day, Agent, Tokens, EstCostUsd, DayTotal, DayOverBudget
+| order by Day desc, EstCostUsd desc

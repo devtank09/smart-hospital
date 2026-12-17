@@ -1,0 +1,44 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "appointment_id": {
+      "title": "Appointment Id",
+      "type": "string"
+    },
+    "patient_id": {
+      "title": "Patient Id",
+      "type": "string"
+    },
+    "doctor_id": {
+      "title": "Doctor Id",
+      "type": "string"
+    },
+    "slot_start": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Slot Start"
+    },
+    "reason_code": {
+      "default": "patient_request",
+      "title": "Reason Code",
+      "type": "string"
+    }
+  },
+  "required": [
+    "appointment_id",
+    "patient_id",
+    "doctor_id"
+  ],
+  "title": "AppointmentCancelled",
+  "type": "object",
+  "$id": "https://smarthospital.local/events/AppointmentCancelled.v1.json",
+  "x-topic": "appointment-events"
+}

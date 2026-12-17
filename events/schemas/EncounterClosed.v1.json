@@ -1,0 +1,39 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "encounter_id": {
+      "title": "Encounter Id",
+      "type": "string"
+    },
+    "patient_id": {
+      "title": "Patient Id",
+      "type": "string"
+    },
+    "doctor_id": {
+      "title": "Doctor Id",
+      "type": "string"
+    },
+    "department_code": {
+      "title": "Department Code",
+      "type": "string"
+    },
+    "services": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Services",
+      "type": "array"
+    }
+  },
+  "required": [
+    "encounter_id",
+    "patient_id",
+    "doctor_id",
+    "department_code",
+    "services"
+  ],
+  "title": "EncounterClosed",
+  "type": "object",
+  "$id": "https://smarthospital.local/events/EncounterClosed.v1.json",
+  "x-topic": "emr-events"
+}

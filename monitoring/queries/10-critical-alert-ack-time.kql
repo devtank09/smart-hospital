@@ -1,0 +1,16 @@
+// 10 — Critical-alert acknowledgement time distribution  [docs/07 §11 (10), own; ADR-014]
+// Purpose : distribution of time from critical-alert creation to doctor acknowledgement, plus counts of
+//           sent / acknowledged / late alerts. Target: ack within CRITICAL_ACK_TARGET_SEC (300 s).
+// Tables  : AppTraces (lab-service log "lab.critical_alert.acknowledged" with duration_ms), AppMetrics (sh.lab.critical_alerts)
+// Params  : lookback (default 7d), targetSec (300)
+let lookback = 7d;
+let targetSec = 300.0;
+AppTraces
+| where TimeGenerated > ago(lookback)
+| where tostring(Properties["event"]) has "critical_alert" and tostring(Properties["event"]) has "ack"
+| extend AckSec = todouble(Properties["duration_ms"]) / 1000
+| summarize Acks = count(), P50 = percentile(AckSec, 50), P90 = percentile(AckSec, 90), P99 = percentile(AckSec, 99),
+    WithinTargetPct = round(100.0 * countif(AckSec <= targetSec) / count(), 1),
+    Histogram = make_list(bin(AckSec, 30), 1000)
+// Status counts:
+// AppMetrics | where Name == "sh.lab.critical_alerts" | summarize sum(Sum) by tostring(Properties["status"])

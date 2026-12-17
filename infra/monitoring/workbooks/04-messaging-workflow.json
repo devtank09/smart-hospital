@@ -1,0 +1,253 @@
+{
+  "version": "Notebook/1.0",
+  "items": [
+    {
+      "type": 1,
+      "name": "t39",
+      "content": {
+        "json": "# 4 \u00b7 Messaging and Workflow\nSmart Hospital Platform. Spec: `docs/07-observability-spec.md` \u00a77. Runbook: `monitoring/runbook.md`."
+      }
+    },
+    {
+      "type": 9,
+      "name": "parameters",
+      "content": {
+        "version": "KqlParameterItem/1.0",
+        "style": "pills",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "parameters": [
+          {
+            "id": "tr-1",
+            "version": "KqlParameterItem/1.0",
+            "name": "TimeRange",
+            "label": "Time range",
+            "type": 4,
+            "isRequired": true,
+            "value": {
+              "durationMs": 86400000
+            },
+            "typeSettings": {
+              "selectableValues": [
+                {
+                  "durationMs": 900000
+                },
+                {
+                  "durationMs": 3600000
+                },
+                {
+                  "durationMs": 14400000
+                },
+                {
+                  "durationMs": 86400000
+                },
+                {
+                  "durationMs": 604800000
+                },
+                {
+                  "durationMs": 2592000000
+                }
+              ],
+              "allowCustom": true
+            }
+          },
+          {
+            "id": "svc-1",
+            "version": "KqlParameterItem/1.0",
+            "name": "Service",
+            "label": "Service",
+            "type": 2,
+            "multiSelect": true,
+            "quote": "'",
+            "delimiter": ",",
+            "query": "AppRequests\n| distinct AppRoleName\n| order by AppRoleName asc",
+            "crossComponentResources": [
+              "__LAW_ID__"
+            ],
+            "timeContextFromParameter": "TimeRange",
+            "typeSettings": {
+              "additionalResourceOptions": [
+                "value::all"
+              ],
+              "selectAllValue": "*",
+              "showDefault": false
+            },
+            "defaultValue": "value::all",
+            "queryType": 0,
+            "resourceType": "microsoft.operationalinsights/workspaces"
+          }
+        ]
+      }
+    },
+    {
+      "type": 3,
+      "name": "q31",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "Service Bus active and dead-lettered messages (namespace)",
+        "query": "AzureMetrics\n| where ResourceProvider == 'MICROSOFT.SERVICEBUS' and MetricName in ('ActiveMessages', 'DeadletteredMessages')\n| summarize Messages = max(Maximum) by bin(TimeGenerated, 5m), MetricName",
+        "size": 0,
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__LAW_ID__"
+        ],
+        "visualization": "timechart"
+      },
+      "customWidth": "50"
+    },
+    {
+      "type": 3,
+      "name": "q32",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "Dead-lettered events per consumer subscription",
+        "query": "AppMetrics\n| where Name == \"sh.events.dead_lettered\"\n| where '*' in ({Service}) or AppRoleName in ({Service})\n| summarize DeadLettered = sum(Sum) by Subscription = AppRoleName, EventType = tostring(Properties['event_type'])\n| order by DeadLettered desc",
+        "size": 0,
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__LAW_ID__"
+        ],
+        "visualization": "table"
+      },
+      "customWidth": "50"
+    },
+    {
+      "type": 3,
+      "name": "q33",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "Oldest message age (proxy: max end-to-end latency, s)",
+        "query": "AppMetrics\n| where Name == \"sh.events.latency_ms\"\n| where '*' in ({Service}) or AppRoleName in ({Service})\n| summarize MaxAgeSec = round(max(Max) / 1000, 1) by bin(TimeGenerated, 5m), EventType = tostring(Properties['event_type'])",
+        "size": 0,
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__LAW_ID__"
+        ],
+        "visualization": "timechart"
+      },
+      "customWidth": "50"
+    },
+    {
+      "type": 3,
+      "name": "q34",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "Publish vs consume rate",
+        "query": "AppMetrics\n| where Name in ('sh.events.published', 'sh.events.consumed')\n| where '*' in ({Service}) or AppRoleName in ({Service})\n| summarize Events = sum(Sum) by bin(TimeGenerated, 5m), Name",
+        "size": 0,
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__LAW_ID__"
+        ],
+        "visualization": "timechart"
+      },
+      "customWidth": "50"
+    },
+    {
+      "type": 3,
+      "name": "q35",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "End-to-end event latency by event type (ms)",
+        "query": "AppMetrics\n| where Name == \"sh.events.latency_ms\"\n| where '*' in ({Service}) or AppRoleName in ({Service})\n| summarize AvgMs = round(sum(Sum) / sum(ItemCount), 0), MaxMs = max(Max), Events = sum(ItemCount) by EventType = tostring(Properties['event_type'])\n| order by MaxMs desc",
+        "size": 0,
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__LAW_ID__"
+        ],
+        "visualization": "table"
+      },
+      "customWidth": "50"
+    },
+    {
+      "type": 3,
+      "name": "q36",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "Outbox backlog by service",
+        "query": "AppMetrics\n| where Name == \"sh.outbox.pending\"\n| where '*' in ({Service}) or AppRoleName in ({Service})\n| summarize Pending = max(Max) by bin(TimeGenerated, 5m), Service = coalesce(tostring(Properties['service']), AppRoleName)",
+        "size": 0,
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__LAW_ID__"
+        ],
+        "visualization": "timechart"
+      },
+      "customWidth": "50"
+    },
+    {
+      "type": 3,
+      "name": "q37",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "Admission saga progress",
+        "query": "union AppRequests, AppDependencies\n| where Name in ('event.publish', 'event.consume')\n| extend EventType = tostring(Properties['event_type']), CorrelationId = tostring(Properties['correlation_id'])\n| where EventType in ('PatientAdmitted', 'PatientTransferred', 'MedicationDispensed', 'PatientDischarged', 'AdmissionCancelled', 'InvoiceGenerated')\n| summarize Steps = make_set(EventType), Started = min(TimeGenerated), LastStep = max(TimeGenerated) by CorrelationId\n| extend Stage = case(set_has_element(Steps, 'AdmissionCancelled'), 'Compensated (cancelled)', set_has_element(Steps, 'InvoiceGenerated'), 'Completed (invoiced)', set_has_element(Steps, 'PatientDischarged'), 'Discharged, awaiting invoice', 'Admitted')\n| summarize Admissions = count(), OldestStepAge = max(now() - LastStep) by Stage",
+        "size": 0,
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__LAW_ID__"
+        ],
+        "visualization": "table"
+      }
+    },
+    {
+      "type": 3,
+      "name": "q38",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "SLO tiles",
+        "query": "let dl = toscalar(AppMetrics | where Name == 'sh.events.dead_lettered' | summarize sum(Sum));\nlet co = toscalar(AppMetrics | where Name == 'sh.events.consumed' | summarize sum(Sum));\nlet ev = print SLI = 'Events processed without DLQ', Value = iff(isnull(co) or co == 0, 100.0, 100.0 * (1 - coalesce(dl, 0.0) / co)), Target = '99.9% / 7d';\nlet lab = AppMetrics | where Name == 'sh.events.latency_ms' and tostring(Properties['event_type']) == 'LabResultReady' and AppRoleName == 'emr-service' | summarize Value = 100.0 * sumif(ItemCount, Max <= 60000) / sum(ItemCount) | extend SLI = 'Lab results in EMR < 60 s', Target = '95% / 7d';\nlet crit = AppMetrics | where Name == 'sh.lab.critical_alerts' | summarize Sent = sumif(Sum, tostring(Properties['status']) == 'sent'), Late = sumif(Sum, tostring(Properties['status']) == 'late') | project SLI = 'Critical alerts delivered < 1 min', Value = iff(Sent == 0, 100.0, 100.0 * (1 - Late / Sent)), Target = '99% / 7d';\nunion ev, lab, crit\n| project SLI, Value = round(Value, 2), Target",
+        "size": 0,
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__LAW_ID__"
+        ],
+        "visualization": "tiles",
+        "tileSettings": {
+          "titleContent": {
+            "columnMatch": "SLI",
+            "formatter": 1
+          },
+          "leftContent": {
+            "columnMatch": "Value",
+            "formatter": 12,
+            "formatOptions": {
+              "palette": "auto"
+            },
+            "numberFormat": {
+              "unit": 1,
+              "options": {
+                "maximumFractionDigits": 2
+              }
+            }
+          },
+          "secondaryContent": {
+            "columnMatch": "Target",
+            "formatter": 1
+          },
+          "showBorder": true
+        }
+      }
+    }
+  ],
+  "isLocked": false,
+  "fallbackResourceIds": [
+    "__LAW_ID__"
+  ]
+}

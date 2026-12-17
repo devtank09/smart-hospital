@@ -1,0 +1,201 @@
+{
+  "version": "Notebook/1.0",
+  "items": [
+    {
+      "type": 1,
+      "name": "t56",
+      "content": {
+        "json": "# 6 \u00b7 Security and Audit\nSmart Hospital Platform. Spec: `docs/07-observability-spec.md` \u00a77. Runbook: `monitoring/runbook.md`."
+      }
+    },
+    {
+      "type": 9,
+      "name": "parameters",
+      "content": {
+        "version": "KqlParameterItem/1.0",
+        "style": "pills",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "parameters": [
+          {
+            "id": "tr-1",
+            "version": "KqlParameterItem/1.0",
+            "name": "TimeRange",
+            "label": "Time range",
+            "type": 4,
+            "isRequired": true,
+            "value": {
+              "durationMs": 86400000
+            },
+            "typeSettings": {
+              "selectableValues": [
+                {
+                  "durationMs": 900000
+                },
+                {
+                  "durationMs": 3600000
+                },
+                {
+                  "durationMs": 14400000
+                },
+                {
+                  "durationMs": 86400000
+                },
+                {
+                  "durationMs": 604800000
+                },
+                {
+                  "durationMs": 2592000000
+                }
+              ],
+              "allowCustom": true
+            }
+          },
+          {
+            "id": "svc-1",
+            "version": "KqlParameterItem/1.0",
+            "name": "Service",
+            "label": "Service",
+            "type": 2,
+            "multiSelect": true,
+            "quote": "'",
+            "delimiter": ",",
+            "query": "AppRequests\n| distinct AppRoleName\n| order by AppRoleName asc",
+            "crossComponentResources": [
+              "__LAW_ID__"
+            ],
+            "timeContextFromParameter": "TimeRange",
+            "typeSettings": {
+              "additionalResourceOptions": [
+                "value::all"
+              ],
+              "selectAllValue": "*",
+              "showDefault": false
+            },
+            "defaultValue": "value::all",
+            "queryType": 0,
+            "resourceType": "microsoft.operationalinsights/workspaces"
+          }
+        ]
+      }
+    },
+    {
+      "type": 1,
+      "name": "t49",
+      "content": {
+        "json": "Audience: security and compliance roles only. Panels read the **audit workspace** (`law-smarthospital-audit`, restricted RBAC, ADR-016), except failed logins, which reads the `sh.auth.failures` metric in the operational workspace."
+      }
+    },
+    {
+      "type": 3,
+      "name": "q50",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "Failed logins and token errors by reason",
+        "query": "AppMetrics\n| where Name == \"sh.auth.failures\"\n| where '*' in ({Service}) or AppRoleName in ({Service})\n| summarize Failures = sum(Sum) by bin(TimeGenerated, 15m), Reason = tostring(Properties['reason'])",
+        "size": 0,
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__LAW_ID__"
+        ],
+        "visualization": "timechart"
+      },
+      "customWidth": "50"
+    },
+    {
+      "type": 3,
+      "name": "q51",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "403 Forbidden by role and service",
+        "query": "let audit = AppTraces | where tostring(Properties['audit']) == 'true' | extend Service = tostring(Properties['service']), Role = tostring(Properties['user_role']), Event = tostring(Properties['event']), Operation = tostring(Properties['operation']) | where '*' in ({Service}) or Service in ({Service});\naudit\n| where Event == 'access.denied'\n| summarize Forbidden = count() by Role, Service\n| order by Forbidden desc",
+        "size": 0,
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__AUDIT_LAW_ID__"
+        ],
+        "visualization": "table"
+      },
+      "customWidth": "50"
+    },
+    {
+      "type": 3,
+      "name": "q52",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "Restricted access by role",
+        "query": "let audit = AppTraces | where tostring(Properties['audit']) == 'true' | extend Service = tostring(Properties['service']), Role = tostring(Properties['user_role']), Event = tostring(Properties['event']), Operation = tostring(Properties['operation']) | where '*' in ({Service}) or Service in ({Service});\naudit\n| where Event != 'access.denied'\n| summarize Accesses = count() by Role, Operation\n| order by Accesses desc",
+        "size": 0,
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__AUDIT_LAW_ID__"
+        ],
+        "visualization": "table"
+      },
+      "customWidth": "50"
+    },
+    {
+      "type": 3,
+      "name": "q53",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "After-hours access (outside 08:00-20:00 IST)",
+        "query": "let audit = AppTraces | where tostring(Properties['audit']) == 'true' | extend Service = tostring(Properties['service']), Role = tostring(Properties['user_role']), Event = tostring(Properties['event']), Operation = tostring(Properties['operation']) | where '*' in ({Service}) or Service in ({Service});\naudit\n| extend LocalHour = hourofday(TimeGenerated + 5h + 30m)\n| where LocalHour < 8 or LocalHour >= 20\n| summarize Accesses = count() by Role, Service, Event\n| order by Accesses desc",
+        "size": 0,
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__AUDIT_LAW_ID__"
+        ],
+        "visualization": "table"
+      },
+      "customWidth": "50"
+    },
+    {
+      "type": 3,
+      "name": "q54",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "Unusual volume (hour > 3x the role's hourly average)",
+        "query": "let audit = AppTraces | where tostring(Properties['audit']) == 'true' | extend Service = tostring(Properties['service']), Role = tostring(Properties['user_role']), Event = tostring(Properties['event']), Operation = tostring(Properties['operation']) | where '*' in ({Service}) or Service in ({Service});\naudit\n| summarize Hits = count() by Hour = bin(TimeGenerated, 1h), Role\n| join kind=inner (audit | summarize Hits = count() by bin(TimeGenerated, 1h), Role | summarize AvgHits = avg(Hits) by Role) on Role\n| where Hits > 3 * AvgHits and Hits >= 10\n| project Hour, Role, Hits, AvgHits = round(AvgHits, 1)",
+        "size": 0,
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__AUDIT_LAW_ID__"
+        ],
+        "visualization": "table"
+      },
+      "customWidth": "50"
+    },
+    {
+      "type": 3,
+      "name": "q55",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "Audit-event volume by service",
+        "query": "let audit = AppTraces | where tostring(Properties['audit']) == 'true' | extend Service = tostring(Properties['service']), Role = tostring(Properties['user_role']), Event = tostring(Properties['event']), Operation = tostring(Properties['operation']) | where '*' in ({Service}) or Service in ({Service});\naudit\n| summarize Events = count() by bin(TimeGenerated, 1h), Service",
+        "size": 0,
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__AUDIT_LAW_ID__"
+        ],
+        "visualization": "timechart"
+      }
+    }
+  ],
+  "isLocked": false,
+  "fallbackResourceIds": [
+    "__LAW_ID__"
+  ]
+}

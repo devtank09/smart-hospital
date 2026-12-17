@@ -1,0 +1,231 @@
+{
+  "version": "Notebook/1.0",
+  "items": [
+    {
+      "type": 1,
+      "name": "t30",
+      "content": {
+        "json": "# 3 \u00b7 Clinical Operations\nSmart Hospital Platform. Spec: `docs/07-observability-spec.md` \u00a77. Runbook: `monitoring/runbook.md`."
+      }
+    },
+    {
+      "type": 9,
+      "name": "parameters",
+      "content": {
+        "version": "KqlParameterItem/1.0",
+        "style": "pills",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "parameters": [
+          {
+            "id": "tr-1",
+            "version": "KqlParameterItem/1.0",
+            "name": "TimeRange",
+            "label": "Time range",
+            "type": 4,
+            "isRequired": true,
+            "value": {
+              "durationMs": 86400000
+            },
+            "typeSettings": {
+              "selectableValues": [
+                {
+                  "durationMs": 900000
+                },
+                {
+                  "durationMs": 3600000
+                },
+                {
+                  "durationMs": 14400000
+                },
+                {
+                  "durationMs": 86400000
+                },
+                {
+                  "durationMs": 604800000
+                },
+                {
+                  "durationMs": 2592000000
+                }
+              ],
+              "allowCustom": true
+            }
+          },
+          {
+            "id": "svc-1",
+            "version": "KqlParameterItem/1.0",
+            "name": "Service",
+            "label": "Service",
+            "type": 2,
+            "multiSelect": true,
+            "quote": "'",
+            "delimiter": ",",
+            "query": "AppRequests\n| distinct AppRoleName\n| order by AppRoleName asc",
+            "crossComponentResources": [
+              "__LAW_ID__"
+            ],
+            "timeContextFromParameter": "TimeRange",
+            "typeSettings": {
+              "additionalResourceOptions": [
+                "value::all"
+              ],
+              "selectAllValue": "*",
+              "showDefault": false
+            },
+            "defaultValue": "value::all",
+            "queryType": 0,
+            "resourceType": "microsoft.operationalinsights/workspaces"
+          }
+        ]
+      }
+    },
+    {
+      "type": 3,
+      "name": "q22",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "Bookings by channel",
+        "query": "AppMetrics\n| where Name == \"sh.appointments.booked\"\n| where '*' in ({Service}) or AppRoleName in ({Service})\n| summarize Bookings = sum(Sum) by bin(TimeGenerated, 1h), Channel = tostring(Properties['channel'])",
+        "size": 0,
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__LAW_ID__"
+        ],
+        "visualization": "barchart"
+      },
+      "customWidth": "50"
+    },
+    {
+      "type": 3,
+      "name": "q23",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "No-show rate by department",
+        "query": "let booked = AppMetrics | where Name == 'sh.appointments.booked' | summarize Booked = sum(Sum) by Department = tostring(Properties['department']);\nlet noshow = AppMetrics | where Name == 'sh.appointments.noshow' | summarize NoShows = sum(Sum) by Department = tostring(Properties['department']);\nbooked\n| join kind=leftouter noshow on Department\n| project Department, Booked, NoShows = coalesce(NoShows, 0.0), NoShowRatePct = round(100.0 * coalesce(NoShows, 0.0) / Booked, 1)\n| order by NoShowRatePct desc",
+        "size": 0,
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__LAW_ID__"
+        ],
+        "visualization": "table"
+      },
+      "customWidth": "50"
+    },
+    {
+      "type": 3,
+      "name": "q24",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "OPD wait by department (minutes)",
+        "query": "AppMetrics\n| where Name == \"sh.opd.wait_ms\"\n| where '*' in ({Service}) or AppRoleName in ({Service})\n| summarize AvgWaitMin = round(sum(Sum) / sum(ItemCount) / 60000, 1), MaxWaitMin = round(max(Max) / 60000, 1) by Department = tostring(Properties['department'])\n| order by AvgWaitMin desc",
+        "size": 0,
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__LAW_ID__"
+        ],
+        "visualization": "barchart"
+      },
+      "customWidth": "50"
+    },
+    {
+      "type": 3,
+      "name": "q25",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "Lab turnaround by test group (minutes)",
+        "query": "AppMetrics\n| where Name == \"sh.lab.turnaround_ms\"\n| where '*' in ({Service}) or AppRoleName in ({Service})\n| summarize AvgTatMin = round(sum(Sum) / sum(ItemCount) / 60000, 1), MaxTatMin = round(max(Max) / 60000, 1) by TestGroup = tostring(Properties['test_group'])",
+        "size": 0,
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__LAW_ID__"
+        ],
+        "visualization": "barchart"
+      },
+      "customWidth": "50"
+    },
+    {
+      "type": 3,
+      "name": "q26",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "Critical lab alerts by status",
+        "query": "AppMetrics\n| where Name == \"sh.lab.critical_alerts\"\n| where '*' in ({Service}) or AppRoleName in ({Service})\n| summarize Alerts = sum(Sum) by bin(TimeGenerated, 1h), Status = tostring(Properties['status'])",
+        "size": 0,
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__LAW_ID__"
+        ],
+        "visualization": "barchart"
+      },
+      "customWidth": "50"
+    },
+    {
+      "type": 3,
+      "name": "q27",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "Critical alert acknowledgement time (seconds)",
+        "query": "AppTraces\n| where tostring(Properties['event']) has 'critical_alert' and tostring(Properties['event']) has 'ack'\n| extend AckSec = todouble(Properties['duration_ms']) / 1000\n| summarize Acks = count(), P50 = percentile(AckSec, 50), P95 = percentile(AckSec, 95), Max = max(AckSec), WithinTargetPct = round(100.0 * countif(AckSec <= 300) / count(), 1)",
+        "size": 0,
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__LAW_ID__"
+        ],
+        "visualization": "table"
+      },
+      "customWidth": "50"
+    },
+    {
+      "type": 3,
+      "name": "q28",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "Bed occupancy by ward",
+        "query": "AppMetrics\n| where Name == \"sh.beds.occupancy_ratio\"\n| where '*' in ({Service}) or AppRoleName in ({Service})\n| extend Ward = tostring(Properties['ward']), Ratio = Sum / ItemCount\n| summarize arg_max(TimeGenerated, Ratio) by Ward\n| project Ward, OccupancyPct = round(100.0 * Ratio, 1)\n| order by OccupancyPct desc",
+        "size": 0,
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__LAW_ID__"
+        ],
+        "visualization": "barchart"
+      },
+      "customWidth": "50"
+    },
+    {
+      "type": 3,
+      "name": "q29",
+      "content": {
+        "version": "KqlItem/1.0",
+        "title": "Pharmacy stock alerts by category",
+        "query": "AppMetrics\n| where Name == \"sh.pharmacy.stock_low\"\n| where '*' in ({Service}) or AppRoleName in ({Service})\n| summarize StockAlerts = sum(Sum) by Category = tostring(Properties['category'])\n| order by StockAlerts desc",
+        "size": 0,
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "crossComponentResources": [
+          "__LAW_ID__"
+        ],
+        "visualization": "barchart"
+      },
+      "customWidth": "50"
+    }
+  ],
+  "isLocked": false,
+  "fallbackResourceIds": [
+    "__LAW_ID__"
+  ]
+}

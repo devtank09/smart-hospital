@@ -1,0 +1,38 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "invoice_id": {
+      "title": "Invoice Id",
+      "type": "string"
+    },
+    "payment_id": {
+      "title": "Payment Id",
+      "type": "string"
+    },
+    "amount": {
+      "title": "Amount",
+      "type": "number"
+    },
+    "patient_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Patient Id"
+    }
+  },
+  "required": [
+    "invoice_id",
+    "payment_id",
+    "amount"
+  ],
+  "title": "PaymentReceived",
+  "type": "object",
+  "$id": "https://smarthospital.local/events/PaymentReceived.v1.json",
+  "x-topic": "billing-events"
+}

@@ -1,0 +1,19 @@
+[project]
+name = "orchestrator"
+version = "0.1.0"
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    "sh-common",
+    "sh-agents",
+    "sh-guardrails",
+    "langgraph-checkpoint-postgres>=2.0",
+    "psycopg[binary,pool]>=3.2"
+]
+
+[tool.uv.sources]
+sh-common = { workspace = true }
+sh-agents = { workspace = true }
+sh-guardrails = { workspace = true }
+
+[tool.uv]
+package = false

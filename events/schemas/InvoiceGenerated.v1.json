@@ -1,0 +1,35 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "invoice_id": {
+      "title": "Invoice Id",
+      "type": "string"
+    },
+    "patient_id": {
+      "title": "Patient Id",
+      "type": "string"
+    },
+    "amount": {
+      "title": "Amount",
+      "type": "number"
+    },
+    "type": {
+      "enum": [
+        "opd",
+        "ipd"
+      ],
+      "title": "Type",
+      "type": "string"
+    }
+  },
+  "required": [
+    "invoice_id",
+    "patient_id",
+    "amount",
+    "type"
+  ],
+  "title": "InvoiceGenerated",
+  "type": "object",
+  "$id": "https://smarthospital.local/events/InvoiceGenerated.v1.json",
+  "x-topic": "billing-events"
+}

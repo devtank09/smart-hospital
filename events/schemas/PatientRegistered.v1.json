@@ -1,0 +1,21 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "patient_id": {
+      "title": "Patient Id",
+      "type": "string"
+    },
+    "mrn": {
+      "title": "Mrn",
+      "type": "string"
+    }
+  },
+  "required": [
+    "patient_id",
+    "mrn"
+  ],
+  "title": "PatientRegistered",
+  "type": "object",
+  "$id": "https://smarthospital.local/events/PatientRegistered.v1.json",
+  "x-topic": "patient-events"
+}

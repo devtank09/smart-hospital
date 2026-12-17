@@ -1,0 +1,50 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "alert_id": {
+      "title": "Alert Id",
+      "type": "string"
+    },
+    "order_id": {
+      "title": "Order Id",
+      "type": "string"
+    },
+    "patient_id": {
+      "title": "Patient Id",
+      "type": "string"
+    },
+    "ordering_doctor_id": {
+      "title": "Ordering Doctor Id",
+      "type": "string"
+    },
+    "test_code": {
+      "title": "Test Code",
+      "type": "string"
+    },
+    "flag": {
+      "enum": [
+        "critical_high",
+        "critical_low"
+      ],
+      "title": "Flag",
+      "type": "string"
+    },
+    "value": {
+      "title": "Value",
+      "type": "number"
+    }
+  },
+  "required": [
+    "alert_id",
+    "order_id",
+    "patient_id",
+    "ordering_doctor_id",
+    "test_code",
+    "flag",
+    "value"
+  ],
+  "title": "CriticalLabValueDetected",
+  "type": "object",
+  "$id": "https://smarthospital.local/events/CriticalLabValueDetected.v1.json",
+  "x-topic": "lab-events"
+}

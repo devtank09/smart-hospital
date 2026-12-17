@@ -1,0 +1,75 @@
+<!--
+  Smart Hospital - APIM global (All APIs) policy. Deployed by infra/bicep/modules/apim.bicep (loadTextContent).
+  docs/06-security-spec.md §3 + docs/07-observability-spec.md §6:
+   * x-correlation-id: set when missing, echoed on the response
+   * request size limit: 6 MB (uploads are PDF/PNG/JPG <= 5 MB)
+   * public routes (login, client-credentials token, JWKS/OpenID discovery, health, departments) skip JWT
+   * /auth/login and /auth/token: 10 requests/min per client IP
+   * everything else: validate-jwt (RS256, JWKS from {{jwt-openid-config-url}}) + 100 requests/min per JWT subject
+  Named values: jwt-openid-config-url, jwt-issuer, jwt-audience.
+-->
+<policies>
+  <inbound>
+    <set-header name="x-correlation-id" exists-action="skip">
+      <value>@(context.RequestId.ToString())</value>
+    </set-header>
+    <set-variable name="correlationId" value="@(context.Request.Headers.GetValueOrDefault(&quot;x-correlation-id&quot;, context.RequestId.ToString()))" />
+    <set-variable name="path" value="@(context.Request.OriginalUrl.Path.ToLowerInvariant())" />
+    <choose>
+      <when condition="@(int.Parse(context.Request.Headers.GetValueOrDefault(&quot;Content-Length&quot;, &quot;0&quot;)) &gt; 6291456)">
+        <return-response>
+          <set-status code="413" reason="Payload Too Large" />
+          <set-header name="Content-Type" exists-action="override"><value>application/json</value></set-header>
+          <set-body>@("{\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Request body too large\",\"correlation_id\":\"" + (string)context.Variables["correlationId"] + "\"}}")</set-body>
+        </return-response>
+      </when>
+    </choose>
+    <cors allow-credentials="false">
+      <allowed-origins><origin>*</origin></allowed-origins>
+      <allowed-methods><method>GET</method><method>POST</method><method>PUT</method><method>PATCH</method><method>DELETE</method><method>OPTIONS</method></allowed-methods>
+      <allowed-headers><header>Authorization</header><header>Content-Type</header><header>Idempotency-Key</header><header>x-correlation-id</header><header>traceparent</header></allowed-headers>
+      <expose-headers><header>x-correlation-id</header></expose-headers>
+    </cors>
+    <choose>
+      <!-- Login / client-credentials token: anonymous, 10/min per IP -->
+      <when condition="@(((string)context.Variables[&quot;path&quot;]).EndsWith(&quot;/v1/auth/login&quot;) || ((string)context.Variables[&quot;path&quot;]).EndsWith(&quot;/v1/auth/token&quot;))">
+        <rate-limit-by-key calls="10" renewal-period="60" counter-key="@(&quot;login:&quot; + context.Request.IpAddress)" />
+      </when>
+      <!-- Other public routes: anonymous, 100/min per IP -->
+      <when condition="@(((string)context.Variables[&quot;path&quot;]).Contains(&quot;/.well-known/&quot;) || ((string)context.Variables[&quot;path&quot;]).EndsWith(&quot;/health&quot;) || (context.Request.Method == &quot;GET&quot; &amp;&amp; ((string)context.Variables[&quot;path&quot;]).EndsWith(&quot;/v1/departments&quot;)))">
+        <rate-limit-by-key calls="100" renewal-period="60" counter-key="@(&quot;anon:&quot; + context.Request.IpAddress)" />
+      </when>
+      <otherwise>
+        <validate-jwt header-name="Authorization" require-scheme="Bearer" failed-validation-httpcode="401" failed-validation-error-message="AUTH_INVALID" require-expiration-time="true" require-signed-tokens="true" output-token-variable-name="jwt">
+          <openid-config url="{{jwt-openid-config-url}}" />
+          <audiences><audience>{{jwt-audience}}</audience></audiences>
+          <issuers><issuer>{{jwt-issuer}}</issuer></issuers>
+        </validate-jwt>
+        <rate-limit-by-key calls="100" renewal-period="60" counter-key="@(&quot;sub:&quot; + ((Jwt)context.Variables[&quot;jwt&quot;]).Subject)" />
+      </otherwise>
+    </choose>
+  </inbound>
+  <backend>
+    <forward-request timeout="60" />
+  </backend>
+  <outbound>
+    <set-header name="x-correlation-id" exists-action="override">
+      <value>@((string)context.Variables["correlationId"])</value>
+    </set-header>
+  </outbound>
+  <on-error>
+    <choose>
+      <when condition="@(context.LastError.Source == &quot;validate-jwt&quot;)">
+        <return-response>
+          <set-status code="401" reason="Unauthorized" />
+          <set-header name="Content-Type" exists-action="override"><value>application/json</value></set-header>
+          <set-header name="x-correlation-id" exists-action="override"><value>@((string)context.Variables["correlationId"])</value></set-header>
+          <set-body>@("{\"error\":{\"code\":\"AUTH_INVALID\",\"message\":\"Invalid or expired token\",\"correlation_id\":\"" + (string)context.Variables["correlationId"] + "\"}}")</set-body>
+        </return-response>
+      </when>
+    </choose>
+    <set-header name="x-correlation-id" exists-action="override">
+      <value>@((string)context.Variables.GetValueOrDefault("correlationId", context.RequestId.ToString()))</value>
+    </set-header>
+  </on-error>
+</policies>

@@ -1,0 +1,12 @@
+// 13 — RAG empty-result rate  [docs/07 §11 (13), own]
+// Purpose : retrievals, p95 retrieval latency and share of retrievals that returned no hits, per agent and index.
+// Tables  : AppRequests/AppDependencies (span rag.retrieve with Properties.agent, index, hits), AppMetrics (sh.rag.empty_results)
+// Params  : lookback (default 24h)
+let lookback = 24h;
+union AppRequests, AppDependencies
+| where TimeGenerated > ago(lookback) and Name == "rag.retrieve"
+| extend Agent = tostring(Properties["agent"]), Index = tostring(Properties["index"]), Hits = toint(Properties["hits"])
+| summarize Retrievals = count(), Empty = countif(Hits == 0), P95ms = percentile(DurationMs, 95) by Agent, Index
+| extend EmptyRatePct = round(100.0 * Empty / Retrievals, 1)
+| order by EmptyRatePct desc
+// Metric cross-check: AppMetrics | where Name == "sh.rag.empty_results" | summarize sum(Sum) by tostring(Properties["agent"])

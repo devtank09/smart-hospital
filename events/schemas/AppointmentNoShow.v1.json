@@ -1,0 +1,21 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "appointment_id": {
+      "title": "Appointment Id",
+      "type": "string"
+    },
+    "department_code": {
+      "title": "Department Code",
+      "type": "string"
+    }
+  },
+  "required": [
+    "appointment_id",
+    "department_code"
+  ],
+  "title": "AppointmentNoShow",
+  "type": "object",
+  "$id": "https://smarthospital.local/events/AppointmentNoShow.v1.json",
+  "x-topic": "appointment-events"
+}

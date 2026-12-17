@@ -1,0 +1,15 @@
+[project]
+name = "mcp-servers"
+version = "0.1.0"
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    "sh-common",
+    "sh-agents"
+]
+
+[tool.uv.sources]
+sh-common = { workspace = true }
+sh-agents = { workspace = true }
+
+[tool.uv]
+package = false

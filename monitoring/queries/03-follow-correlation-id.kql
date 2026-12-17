@@ -1,0 +1,15 @@
+// 03 — Follow one correlation id end to end  [docs/07 §11 (3), required]
+// Purpose : every request, dependency (HTTP/DB/Service Bus/LLM/tool spans) and log line that carries
+//           a given correlation id, in time order, across services and agents.
+// Tables  : AppRequests, AppDependencies, AppTraces, AppExceptions
+// Params  : correlationId (set below), lookback (default 7d)
+let correlationId = "c-8841";
+let lookback = 7d;
+union withsource = SourceTable AppRequests, AppDependencies, AppTraces, AppExceptions
+| where TimeGenerated > ago(lookback)
+| where tostring(Properties["correlation_id"]) == correlationId
+| project TimeGenerated, SourceTable, AppRoleName, Name, OperationId, Id, ParentId,
+    DurationMs, Success, ResultCode,
+    Event = tostring(Properties["event"]), ErrorCode = tostring(Properties["error_code"]),
+    EventType = tostring(Properties["event_type"]), Message
+| order by TimeGenerated asc

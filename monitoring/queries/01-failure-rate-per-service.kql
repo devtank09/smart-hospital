@@ -1,0 +1,10 @@
+// 01 — Failure rate per service  [docs/07 §11 (1), required]
+// Purpose : request volume, failed requests and failure % per service (cloud role), 5-min bins.
+// Tables  : AppRequests (workspace-based Application Insights, law-smarthospital)
+// Params  : lookback (default 1h). Alert counterpart: alert-high-failure-rate (> 5% for 5 min).
+let lookback = 1h;
+AppRequests
+| where TimeGenerated > ago(lookback)
+| summarize Total = count(), Failed = countif(Success == false) by AppRoleName, bin(TimeGenerated, 5m)
+| extend FailureRatePct = round(100.0 * Failed / Total, 2)
+| order by TimeGenerated desc, FailureRatePct desc

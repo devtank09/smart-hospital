@@ -1,0 +1,173 @@
+name: deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      all:
+        description: Build and roll out every image
+        type: boolean
+        default: false
+
+permissions:
+  id-token: write   # OIDC to Azure (no stored credentials)
+  contents: read
+
+concurrency:
+  group: deploy-main
+  cancel-in-progress: false
+
+env:
+  RG: ${{ vars.AZURE_RESOURCE_GROUP || 'rg-smarthospital-dev' }}
+  ACR_NAME: ${{ vars.ACR_NAME }}
+  GATEWAY_URL: ${{ vars.GATEWAY_URL }}
+  IMAGE_TAG: ${{ github.sha }}
+
+jobs:
+  changes:
+    name: Detect changed apps
+    runs-on: ubuntu-latest
+    outputs:
+      apps: ${{ steps.matrix.outputs.apps }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            common: ['common/**', 'pyproject.toml', 'uv.lock']
+            agents-common: ['agents/common/**', 'agents/guardrails/**', 'agents/rag/**']
+            identity-service: ['services/identity/**']
+            patient-service: ['services/patient/**']
+            doctor-staff-service: ['services/doctor_staff/**']
+            appointment-service: ['services/appointment/**']
+            emr-service: ['services/emr/**']
+            lab-service: ['services/lab/**']
+            pharmacy-service: ['services/pharmacy/**']
+            billing-service: ['services/billing/**']
+            bed-ward-service: ['services/bed_ward/**']
+            notification-service: ['services/notification/**']
+            mcp-servers: ['agents/mcp_servers/**']
+            orchestrator: ['agents/orchestrator/**']
+            agent-concierge: ['agents/concierge/**']
+            agent-triage: ['agents/triage/**']
+            agent-clinical-docs: ['agents/clinical_docs/**']
+            agent-lab-results: ['agents/lab_results/**']
+            agent-pharmacy-safety: ['agents/pharmacy_safety/**']
+            agent-billing-insurance: ['agents/billing_insurance/**']
+            agent-operations: ['agents/operations/**']
+            web: ['web/**']
+      - name: Build matrix
+        id: matrix
+        env:
+          CHANGES: ${{ steps.filter.outputs.changes }}
+          ALL: ${{ github.event.inputs.all || 'false' }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          catalogue = {
+            "identity-service": "services/identity/Dockerfile",
+            "patient-service": "services/patient/Dockerfile",
+            "doctor-staff-service": "services/doctor_staff/Dockerfile",
+            "appointment-service": "services/appointment/Dockerfile",
+            "emr-service": "services/emr/Dockerfile",
+            "lab-service": "services/lab/Dockerfile",
+            "pharmacy-service": "services/pharmacy/Dockerfile",
+            "billing-service": "services/billing/Dockerfile",
+            "bed-ward-service": "services/bed_ward/Dockerfile",
+            "notification-service": "services/notification/Dockerfile",
+            "mcp-servers": "agents/mcp_servers/Dockerfile",
+            "orchestrator": "agents/orchestrator/Dockerfile",
+            "agent-concierge": "agents/concierge/Dockerfile",
+            "agent-triage": "agents/triage/Dockerfile",
+            "agent-clinical-docs": "agents/clinical_docs/Dockerfile",
+            "agent-lab-results": "agents/lab_results/Dockerfile",
+            "agent-pharmacy-safety": "agents/pharmacy_safety/Dockerfile",
+            "agent-billing-insurance": "agents/billing_insurance/Dockerfile",
+            "agent-operations": "agents/operations/Dockerfile",
+            "web": "web/Dockerfile",
+          }
+          changed = set(json.loads(os.environ.get("CHANGES") or "[]"))
+          if os.environ.get("ALL") == "true":
+              selected = set(catalogue)
+          else:
+              selected = {a for a in catalogue if a in changed}
+          if "common" in changed:  # shared Python package -> every Python image
+              selected |= set(catalogue) - {"web"}
+          if "agents-common" in changed:
+              selected |= {a for a in catalogue if a.startswith("agent-") or a in ("orchestrator", "mcp-servers")}
+          apps = [{"app": a, "dockerfile": catalogue[a]} for a in sorted(selected)]
+          with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
+              fh.write("apps=" + json.dumps(apps) + "\n")
+          print("selected:", [a["app"] for a in apps])
+          PY
+
+  build-deploy:
+    name: Deploy ${{ matrix.app }}
+    needs: changes
+    if: ${{ needs.changes.outputs.apps != '[]' }}
+    runs-on: ubuntu-latest
+    environment: dev
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include: ${{ fromJson(needs.changes.outputs.apps) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Azure login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Build image in ACR (tag = git SHA)
+        run: |
+          az acr build --registry "$ACR_NAME" \
+            --image "${{ matrix.app }}:${IMAGE_TAG}" \
+            --file "${{ matrix.dockerfile }}" . --no-logs -o none
+      - name: Record current revision
+        id: prev
+        run: |
+          prev=$(az containerapp revision list -g "$RG" -n "${{ matrix.app }}" \
+                  --query "sort_by([?properties.active], &properties.createdTime)[-1].name" -o tsv)
+          echo "revision=$prev" >> "$GITHUB_OUTPUT"
+          echo "previous revision: $prev"
+      - name: Roll out new revision
+        run: |
+          server=$(az acr show -n "$ACR_NAME" --query loginServer -o tsv)
+          az containerapp update -g "$RG" -n "${{ matrix.app }}" \
+            --image "$server/${{ matrix.app }}:${IMAGE_TAG}" \
+            --revision-suffix "g${IMAGE_TAG:0:7}" -o none
+      - name: Smoke test
+        id: smoke
+        run: |
+          fqdn=$(az containerapp show -g "$RG" -n "${{ matrix.app }}" --query properties.configuration.ingress.fqdn -o tsv)
+          if [ "${{ matrix.app }}" = "web" ]; then path="/"; else path="/health"; fi
+          for i in $(seq 1 20); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "https://${fqdn}${path}" || true)
+            echo "attempt $i: app ${code}"
+            [ "$code" = "200" ] && break
+            sleep 15
+          done
+          [ "$code" = "200" ] || { echo "app health check failed"; exit 1; }
+          if [ -n "$GATEWAY_URL" ]; then
+            gw=$(curl -s -o /dev/null -w '%{http_code}' "${GATEWAY_URL}/api/identity/health" || true)
+            echo "gateway /health: ${gw}"
+            [ "$gw" = "200" ] || { echo "gateway health check failed"; exit 1; }
+          fi
+      - name: Roll back to previous revision
+        if: ${{ failure() && steps.prev.outputs.revision != '' }}
+        run: |
+          prev="${{ steps.prev.outputs.revision }}"
+          echo "Rolling back ${{ matrix.app }} to $prev"
+          az containerapp revision activate -g "$RG" -n "${{ matrix.app }}" --revision "$prev" -o none || true
+          mode=$(az containerapp show -g "$RG" -n "${{ matrix.app }}" --query properties.configuration.activeRevisionsMode -o tsv)
+          if [ "$mode" = "Multiple" ]; then
+            az containerapp ingress traffic set -g "$RG" -n "${{ matrix.app }}" --revision-weight "$prev=100" -o none
+          else
+            image=$(az containerapp revision show -g "$RG" -n "${{ matrix.app }}" --revision "$prev" \
+                      --query "properties.template.containers[0].image" -o tsv)
+            az containerapp update -g "$RG" -n "${{ matrix.app }}" --image "$image" -o none
+          fi

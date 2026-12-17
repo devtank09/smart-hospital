@@ -1,0 +1,14 @@
+# Per-agent MCP tool allow-lists (docs/05 §2, §4). The base agent refuses any tool not listed here.
+# Write tools listed under `requires_confirmation` must be called with confirmed=true (patient said yes);
+# `requires_approval` tools run only after a human approval (L2) or are draft-only.
+agents:
+  concierge: [search_slots, book_appointment, reschedule, cancel, get_patient_contact, list_departments,
+              list_my_appointments]
+  triage: [get_vitals, get_allergies, create_triage_note]
+  clinical_docs: [get_encounter, get_orders, get_results, save_summary_draft]
+  lab_results: [get_result, get_reference_range, notify_doctor, save_explanation_draft]
+  pharmacy_safety: [get_prescription, get_allergies, check_stock, get_drug, save_safety_check]
+  billing_insurance: [get_invoice, get_charges, precheck_claim]
+  operations: [query_metrics, get_occupancy, get_waiting_times, get_stock_alerts]
+requires_confirmation: [book_appointment, reschedule, cancel]
+draft_only: [save_summary_draft, save_explanation_draft, create_triage_note, save_safety_check]

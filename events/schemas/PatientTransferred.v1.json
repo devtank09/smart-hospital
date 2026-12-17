@@ -1,0 +1,36 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "admission_id": {
+      "title": "Admission Id",
+      "type": "string"
+    },
+    "patient_id": {
+      "title": "Patient Id",
+      "type": "string"
+    },
+    "from_bed_id": {
+      "title": "From Bed Id",
+      "type": "string"
+    },
+    "to_bed_id": {
+      "title": "To Bed Id",
+      "type": "string"
+    },
+    "ward_type": {
+      "title": "Ward Type",
+      "type": "string"
+    }
+  },
+  "required": [
+    "admission_id",
+    "patient_id",
+    "from_bed_id",
+    "to_bed_id",
+    "ward_type"
+  ],
+  "title": "PatientTransferred",
+  "type": "object",
+  "$id": "https://smarthospital.local/events/PatientTransferred.v1.json",
+  "x-topic": "bed-events"
+}

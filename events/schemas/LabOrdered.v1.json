@@ -1,0 +1,40 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "order_id": {
+      "title": "Order Id",
+      "type": "string"
+    },
+    "encounter_id": {
+      "title": "Encounter Id",
+      "type": "string"
+    },
+    "patient_id": {
+      "title": "Patient Id",
+      "type": "string"
+    },
+    "ordering_doctor_id": {
+      "title": "Ordering Doctor Id",
+      "type": "string"
+    },
+    "tests": {
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Tests",
+      "type": "array"
+    }
+  },
+  "required": [
+    "order_id",
+    "encounter_id",
+    "patient_id",
+    "ordering_doctor_id",
+    "tests"
+  ],
+  "title": "LabOrdered",
+  "type": "object",
+  "$id": "https://smarthospital.local/events/LabOrdered.v1.json",
+  "x-topic": "emr-events"
+}
